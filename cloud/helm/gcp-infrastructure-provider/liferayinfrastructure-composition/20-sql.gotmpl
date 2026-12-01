@@ -259,6 +259,7 @@ spec:
     "connectionName" $databaseConnectionName
     "dataPlane" $dataPlane
     "env" (list
+        (dict "name" "DATABASE_ENGINE" "value" $env.databaseEngine)
         (dict "name" "DATABASE_NAME" "value" $databaseName)
         (dict "name" "DATABASE_USERNAME" "value" $databaseBootstrapIamUser)
         (dict "name" "LIFERAY_DATABASE_USERNAME" "value" $databaseIamUser))
@@ -266,7 +267,7 @@ spec:
     "jobName" (printf "%s-db-grant-%s" $xr.metadata.name $dataPlane)
     "name" "grant"
     "namespace" $namespace
-    "scriptName" "grant-database.sh"
+    "scriptName" "grant_database.sh"
     "serviceAccountName" "database-bootstrap") }}
 {{- end }}
 {{- $isDatabaseGranted := false }}
@@ -281,13 +282,14 @@ spec:
     "connectionName" $databaseConnectionName
     "dataPlane" $dataPlane
     "env" (list
+        (dict "name" "DATABASE_ENGINE" "value" $env.databaseEngine)
         (dict "name" "DATABASE_NAME" "value" $databaseName)
         (dict "name" "DATABASE_USERNAME" "value" $databaseIamUser))
     "image" $env.databaseClientImage
     "jobName" (printf "%s-db-login-check-%s" $xr.metadata.name $dataPlane)
     "name" "login-check"
     "namespace" $namespace
-    "scriptName" "check-database-login.sh"
+    "scriptName" "check_database_login.sh"
     "serviceAccountName" "liferay-default") }}
 {{- end }}
 {{- end }}
