@@ -1,5 +1,4 @@
 mock_provider "aws" {}
-mock_provider "kubernetes" {}
 mock_provider "time" {}
 override_data {
 	target=data.aws_availability_zones.available
@@ -11,6 +10,12 @@ override_data {
 	target=data.aws_caller_identity.current
 	values={
 		account_id="123456789012"
+	}
+}
+override_data {
+	target=data.aws_partition.current
+	values={
+		partition="aws"
 	}
 }
 override_module {
