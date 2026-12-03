@@ -107,8 +107,8 @@ public class KubernetesEnvironmentDetectorImpl
 			StringBundler.concat(
 				Http.HTTPS_WITH_SLASH, kubernetesServiceHost, StringPool.COLON,
 				GetterUtil.getString(
-					environmentVariables.get("KUBERNETES_SERVICE_PORT"), "443"),
-				StringPool.SLASH));
+					environmentVariables.get("KUBERNETES_SERVICE_PORT"),
+					"443")));
 		_config.setNamespace(_namespace);
 		_config.setRequestRetryBackoffLimit(0);
 		_config.setRequestTimeout(_TIMEOUT_MILLIS);
@@ -151,7 +151,7 @@ public class KubernetesEnvironmentDetectorImpl
 					kubernetesEnvironment.getKubernetesEnvironmentReason());
 		}
 
-		_expirationInstant = instant.plus(_TIME_TO_LIVE);
+		_expirationInstant = instant.plus(Duration.ofMinutes(1));
 
 		_kubernetesEnvironment = kubernetesEnvironment;
 
@@ -205,7 +205,7 @@ public class KubernetesEnvironmentDetectorImpl
 
 			if (_log.isDebugEnabled()) {
 				_log.debug(
-					"Unable to list LiferayEnvironments",
+					"Unable to list \"LiferayEnvironments\"",
 					kubernetesClientException);
 			}
 
@@ -213,7 +213,7 @@ public class KubernetesEnvironmentDetectorImpl
 		}
 		catch (Exception exception) {
 			if (_log.isDebugEnabled()) {
-				_log.debug("Unable to list LiferayEnvironments", exception);
+				_log.debug("Unable to list \"LiferayEnvironments\"", exception);
 			}
 
 			return null;
@@ -250,9 +250,7 @@ public class KubernetesEnvironmentDetectorImpl
 				null, KubernetesEnvironmentReason.HANDSHAKE_PENDING);
 		}
 
-		if (GetterUtil.getInteger(statusMap.get("contractVersion")) <
-				_MINIMUM_CONTRACT_VERSION) {
-
+		if (GetterUtil.getInteger(statusMap.get("contractVersion")) < 1) {
 			return new KubernetesEnvironment(
 				environmentId, KubernetesEnvironmentReason.OPERATOR_OUTDATED);
 		}
@@ -279,7 +277,7 @@ public class KubernetesEnvironmentDetectorImpl
 			Instant lastHeartbeatInstant = Instant.parse(lastHeartbeatTime);
 
 			return lastHeartbeatInstant.isBefore(
-				instant.minus(_HEARTBEAT_TIME_TO_LIVE));
+				instant.minus(Duration.ofMinutes(30)));
 		}
 		catch (Exception exception) {
 			if (_log.isDebugEnabled()) {
@@ -305,13 +303,6 @@ public class KubernetesEnvironmentDetectorImpl
 			return null;
 		}
 	}
-
-	private static final Duration _HEARTBEAT_TIME_TO_LIVE = Duration.ofMinutes(
-		30);
-
-	private static final int _MINIMUM_CONTRACT_VERSION = 1;
-
-	private static final Duration _TIME_TO_LIVE = Duration.ofMinutes(1);
 
 	private static final int _TIMEOUT_MILLIS = 5000;
 

@@ -67,9 +67,9 @@ public class KubernetesEnvironmentDetectorImplTest {
 
 		HeldCertificate heldCertificate = new HeldCertificate.Builder(
 		).addSubjectAlternativeName(
-			inetAddress.getHostName()
-		).addSubjectAlternativeName(
 			inetAddress.getHostAddress()
+		).addSubjectAlternativeName(
+			inetAddress.getHostName()
 		).build();
 
 		HandshakeCertificates handshakeCertificates =
@@ -109,48 +109,50 @@ public class KubernetesEnvironmentDetectorImplTest {
 	@Test
 	public void testGetKubernetesEnvironment() throws Exception {
 		_testGetKubernetesEnvironment(
-			null, KubernetesEnvironmentReason.ACCESS_DENIED, 403,
-			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
-			_toStatusJSON(403));
-		_testGetKubernetesEnvironment(
-			null,
-			KubernetesEnvironmentReason.CUSTOM_RESOURCE_DEFINITION_MISSING, 404,
-			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
-			_toStatusJSON(404));
-		_testGetKubernetesEnvironment(
-			null, KubernetesEnvironmentReason.HANDSHAKE_PENDING, 200,
-			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
-			_toListJSON(null, null, null));
-		_testGetKubernetesEnvironment(
-			null, KubernetesEnvironmentReason.HANDSHAKE_PENDING, 200,
-			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
-			_toListJSON(1, null, _INSTANT));
-		_testGetKubernetesEnvironment(
-			null, KubernetesEnvironmentReason.LIFERAY_ENVIRONMENT_MISSING, 200,
-			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
-			Serialization.asJson(new GenericKubernetesResourceList()));
-		_testGetKubernetesEnvironment(
-			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_OUTDATED, 200,
-			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
-			_toListJSON(null, _ENVIRONMENT_ID, null));
-		_testGetKubernetesEnvironment(
-			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_OUTDATED, 200,
+			200, _ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_OUTDATED,
 			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
 			_toListJSON(0, _ENVIRONMENT_ID, _INSTANT));
 		_testGetKubernetesEnvironment(
-			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_UNRESPONSIVE,
-			200, KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
-			_toListJSON(1, _ENVIRONMENT_ID, null));
+			200, _ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_OUTDATED,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toListJSON(null, _ENVIRONMENT_ID, null));
 		_testGetKubernetesEnvironment(
-			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_UNRESPONSIVE,
-			200, KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			200, _ENVIRONMENT_ID,
+			KubernetesEnvironmentReason.OPERATOR_UNRESPONSIVE,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
 			_toListJSON(
 				1, _ENVIRONMENT_ID, _INSTANT.minus(Duration.ofMinutes(31))));
 		_testGetKubernetesEnvironment(
-			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_VALID, 200,
+			200, _ENVIRONMENT_ID,
+			KubernetesEnvironmentReason.OPERATOR_UNRESPONSIVE,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toListJSON(1, _ENVIRONMENT_ID, null));
+		_testGetKubernetesEnvironment(
+			200, _ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_VALID,
 			KubernetesEnvironmentStatus.KUBERNETES_WITH_OPERATOR,
 			_toListJSON(
 				2, _ENVIRONMENT_ID, _INSTANT.minus(Duration.ofMinutes(29))));
+		_testGetKubernetesEnvironment(
+			200, null, KubernetesEnvironmentReason.HANDSHAKE_PENDING,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toListJSON(1, null, _INSTANT));
+		_testGetKubernetesEnvironment(
+			200, null, KubernetesEnvironmentReason.HANDSHAKE_PENDING,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toListJSON(null, null, null));
+		_testGetKubernetesEnvironment(
+			200, null, KubernetesEnvironmentReason.LIFERAY_ENVIRONMENT_MISSING,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			Serialization.asJson(new GenericKubernetesResourceList()));
+		_testGetKubernetesEnvironment(
+			403, null, KubernetesEnvironmentReason.ACCESS_DENIED,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toStatusJSON(403));
+		_testGetKubernetesEnvironment(
+			404, null,
+			KubernetesEnvironmentReason.CUSTOM_RESOURCE_DEFINITION_MISSING,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toStatusJSON(404));
 	}
 
 	@Test
@@ -330,9 +332,8 @@ public class KubernetesEnvironmentDetectorImplTest {
 	}
 
 	private void _testGetKubernetesEnvironment(
-			String expectedEnvironmentId,
+			int code, String expectedEnvironmentId,
 			KubernetesEnvironmentReason expectedKubernetesEnvironmentReason,
-			int code,
 			KubernetesEnvironmentStatus expectedKubernetesEnvironmentStatus,
 			String json)
 		throws Exception {
@@ -368,6 +369,9 @@ public class KubernetesEnvironmentDetectorImplTest {
 				"lastHeartbeatTime", String.valueOf(lastHeartbeatInstant));
 		}
 
+		GenericKubernetesResourceList genericKubernetesResourceList =
+			new GenericKubernetesResourceList();
+
 		GenericKubernetesResource genericKubernetesResource =
 			new GenericKubernetesResource();
 
@@ -378,9 +382,6 @@ public class KubernetesEnvironmentDetectorImplTest {
 		if (!status.isEmpty()) {
 			genericKubernetesResource.setAdditionalProperty("status", status);
 		}
-
-		GenericKubernetesResourceList genericKubernetesResourceList =
-			new GenericKubernetesResourceList();
 
 		genericKubernetesResourceList.setItems(
 			Collections.singletonList(genericKubernetesResource));
@@ -394,7 +395,7 @@ public class KubernetesEnvironmentDetectorImplTest {
 			).withCode(
 				code
 			).withStatus(
-				"Failure"
+				RandomTestUtil.randomString()
 			).build());
 	}
 
