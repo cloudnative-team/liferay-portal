@@ -1,0 +1,447 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.portal.k8s.agent.internal.environment;
+
+import com.liferay.portal.k8s.agent.environment.KubernetesEnvironment;
+import com.liferay.portal.k8s.agent.environment.KubernetesEnvironmentReason;
+import com.liferay.portal.k8s.agent.environment.KubernetesEnvironmentStatus;
+import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.util.HashMapBuilder;
+import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.test.rule.LiferayUnitTestRule;
+
+import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
+import io.fabric8.kubernetes.api.model.GenericKubernetesResourceList;
+import io.fabric8.kubernetes.api.model.StatusBuilder;
+import io.fabric8.kubernetes.client.server.mock.KubernetesMockServer;
+import io.fabric8.kubernetes.client.utils.Serialization;
+import io.fabric8.mockwebserver.Context;
+
+import java.io.File;
+
+import java.net.InetAddress;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
+import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
+
+import okhttp3.tls.HandshakeCertificates;
+import okhttp3.tls.HeldCertificate;
+
+import org.junit.After;
+import org.junit.Assert;
+import org.junit.Before;
+import org.junit.ClassRule;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+/**
+ * @author Brian Greenwald
+ */
+public class KubernetesEnvironmentDetectorImplTest {
+
+	@ClassRule
+	@Rule
+	public static final LiferayUnitTestRule liferayUnitTestRule =
+		LiferayUnitTestRule.INSTANCE;
+
+	@Before
+	public void setUp() throws Exception {
+		InetAddress inetAddress = InetAddress.getLoopbackAddress();
+
+		HeldCertificate heldCertificate = new HeldCertificate.Builder(
+		).addSubjectAlternativeName(
+			inetAddress.getHostName()
+		).addSubjectAlternativeName(
+			inetAddress.getHostAddress()
+		).build();
+
+		HandshakeCertificates handshakeCertificates =
+			new HandshakeCertificates.Builder(
+			).heldCertificate(
+				heldCertificate
+			).build();
+
+		MockWebServer mockWebServer = new MockWebServer();
+
+		mockWebServer.useHttps(handshakeCertificates.sslSocketFactory(), false);
+
+		_kubernetesMockServer = new KubernetesMockServer(
+			new Context(), mockWebServer, new HashMap<>(), false);
+
+		_kubernetesMockServer.init(inetAddress, 0);
+
+		File serviceAccountFile = temporaryFolder.newFolder();
+
+		_serviceAccountPath = serviceAccountFile.toPath();
+
+		String certificatePem = heldCertificate.certificatePem();
+
+		Files.write(
+			_serviceAccountPath.resolve("ca.crt"), certificatePem.getBytes());
+
+		Files.write(
+			_serviceAccountPath.resolve("namespace"), _NAMESPACE.getBytes());
+		Files.write(_serviceAccountPath.resolve("token"), _TOKEN.getBytes());
+	}
+
+	@After
+	public void tearDown() {
+		_kubernetesMockServer.destroy();
+	}
+
+	@Test
+	public void testGetKubernetesEnvironment() throws Exception {
+		_testGetKubernetesEnvironment(
+			null, KubernetesEnvironmentReason.ACCESS_DENIED, 403,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toStatusJSON(403));
+		_testGetKubernetesEnvironment(
+			null,
+			KubernetesEnvironmentReason.CUSTOM_RESOURCE_DEFINITION_MISSING, 404,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toStatusJSON(404));
+		_testGetKubernetesEnvironment(
+			null, KubernetesEnvironmentReason.HANDSHAKE_PENDING, 200,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toListJSON(null, null, null));
+		_testGetKubernetesEnvironment(
+			null, KubernetesEnvironmentReason.HANDSHAKE_PENDING, 200,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toListJSON(1, null, _INSTANT));
+		_testGetKubernetesEnvironment(
+			null, KubernetesEnvironmentReason.LIFERAY_ENVIRONMENT_MISSING, 200,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			Serialization.asJson(new GenericKubernetesResourceList()));
+		_testGetKubernetesEnvironment(
+			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_OUTDATED, 200,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toListJSON(null, _ENVIRONMENT_ID, null));
+		_testGetKubernetesEnvironment(
+			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_OUTDATED, 200,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toListJSON(0, _ENVIRONMENT_ID, _INSTANT));
+		_testGetKubernetesEnvironment(
+			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_UNRESPONSIVE,
+			200, KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toListJSON(1, _ENVIRONMENT_ID, null));
+		_testGetKubernetesEnvironment(
+			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_UNRESPONSIVE,
+			200, KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			_toListJSON(
+				1, _ENVIRONMENT_ID, _INSTANT.minus(Duration.ofMinutes(31))));
+		_testGetKubernetesEnvironment(
+			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_VALID, 200,
+			KubernetesEnvironmentStatus.KUBERNETES_WITH_OPERATOR,
+			_toListJSON(
+				2, _ENVIRONMENT_ID, _INSTANT.minus(Duration.ofMinutes(29))));
+	}
+
+	@Test
+	public void testGetKubernetesEnvironmentWhenAPIIsUnavailable()
+		throws Exception {
+
+		MutableClock mutableClock = new MutableClock(_INSTANT);
+
+		KubernetesEnvironmentDetectorImpl kubernetesEnvironmentDetectorImpl =
+			_createKubernetesEnvironmentDetectorImpl(mutableClock);
+
+		_expectList(500, _toStatusJSON(500));
+
+		_assertKubernetesEnvironment(
+			null, KubernetesEnvironmentReason.API_UNAVAILABLE,
+			KubernetesEnvironmentStatus.UNKNOWN,
+			kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment());
+
+		mutableClock.advance(Duration.ofMinutes(1));
+
+		_expectList(200, _toValidListJSON());
+
+		_assertKubernetesEnvironment(
+			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_VALID,
+			KubernetesEnvironmentStatus.KUBERNETES_WITH_OPERATOR,
+			kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment());
+
+		mutableClock.advance(Duration.ofMinutes(1));
+
+		_expectList(500, _toStatusJSON(500));
+
+		_assertKubernetesEnvironment(
+			_ENVIRONMENT_ID, KubernetesEnvironmentReason.OPERATOR_VALID,
+			KubernetesEnvironmentStatus.KUBERNETES_WITH_OPERATOR,
+			kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment());
+
+		Assert.assertEquals(3, _kubernetesMockServer.getRequestCount());
+	}
+
+	@Test
+	public void testGetKubernetesEnvironmentWhenKubernetesServiceHostIsMissing() {
+		KubernetesEnvironmentDetectorImpl kubernetesEnvironmentDetectorImpl =
+			new KubernetesEnvironmentDetectorImpl(
+				Clock.fixed(_INSTANT, ZoneOffset.UTC), Collections.emptyMap(),
+				_serviceAccountPath);
+
+		_assertKubernetesEnvironment(
+			null, KubernetesEnvironmentReason.KUBERNETES_SERVICE_HOST_MISSING,
+			KubernetesEnvironmentStatus.NOT_KUBERNETES,
+			kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment());
+
+		Assert.assertEquals(0, _kubernetesMockServer.getRequestCount());
+	}
+
+	@Test
+	public void testGetKubernetesEnvironmentWhenResultIsCached()
+		throws Exception {
+
+		MutableClock mutableClock = new MutableClock(_INSTANT);
+
+		KubernetesEnvironmentDetectorImpl kubernetesEnvironmentDetectorImpl =
+			_createKubernetesEnvironmentDetectorImpl(mutableClock);
+
+		_expectList(200, _toValidListJSON());
+
+		kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment();
+
+		mutableClock.advance(Duration.ofSeconds(59));
+
+		kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment();
+
+		Assert.assertEquals(1, _kubernetesMockServer.getRequestCount());
+
+		mutableClock.advance(Duration.ofSeconds(1));
+
+		_expectList(200, _toValidListJSON());
+
+		kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment();
+
+		Assert.assertEquals(2, _kubernetesMockServer.getRequestCount());
+	}
+
+	@Test
+	public void testGetKubernetesEnvironmentWhenServiceAccountTokenIsMissing()
+		throws Exception {
+
+		Files.delete(_serviceAccountPath.resolve("token"));
+
+		KubernetesEnvironmentDetectorImpl kubernetesEnvironmentDetectorImpl =
+			_createKubernetesEnvironmentDetectorImpl(
+				Clock.fixed(_INSTANT, ZoneOffset.UTC));
+
+		_assertKubernetesEnvironment(
+			null, KubernetesEnvironmentReason.SERVICE_ACCOUNT_MISSING,
+			KubernetesEnvironmentStatus.KUBERNETES_WITHOUT_OPERATOR,
+			kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment());
+
+		Assert.assertEquals(0, _kubernetesMockServer.getRequestCount());
+	}
+
+	@Test
+	public void testGetKubernetesEnvironmentWhenServiceAccountTokenIsRotated()
+		throws Exception {
+
+		MutableClock mutableClock = new MutableClock(_INSTANT);
+
+		KubernetesEnvironmentDetectorImpl kubernetesEnvironmentDetectorImpl =
+			_createKubernetesEnvironmentDetectorImpl(mutableClock);
+
+		_expectList(200, _toValidListJSON());
+
+		kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment();
+
+		RecordedRequest recordedRequest = _kubernetesMockServer.takeRequest();
+
+		Assert.assertEquals(
+			"Bearer " + _TOKEN, recordedRequest.getHeader("Authorization"));
+
+		String token = RandomTestUtil.randomString();
+
+		Files.write(_serviceAccountPath.resolve("token"), token.getBytes());
+
+		mutableClock.advance(Duration.ofMinutes(1));
+
+		_expectList(200, _toValidListJSON());
+
+		kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment();
+
+		recordedRequest = _kubernetesMockServer.takeRequest();
+
+		Assert.assertEquals(
+			"Bearer " + token, recordedRequest.getHeader("Authorization"));
+	}
+
+	@Rule
+	public TemporaryFolder temporaryFolder = new TemporaryFolder();
+
+	private void _assertKubernetesEnvironment(
+		String expectedEnvironmentId,
+		KubernetesEnvironmentReason expectedKubernetesEnvironmentReason,
+		KubernetesEnvironmentStatus expectedKubernetesEnvironmentStatus,
+		KubernetesEnvironment kubernetesEnvironment) {
+
+		Assert.assertEquals(
+			expectedEnvironmentId, kubernetesEnvironment.getEnvironmentId());
+		Assert.assertEquals(
+			expectedKubernetesEnvironmentReason,
+			kubernetesEnvironment.getKubernetesEnvironmentReason());
+		Assert.assertEquals(
+			expectedKubernetesEnvironmentStatus,
+			kubernetesEnvironment.getKubernetesEnvironmentStatus());
+	}
+
+	private KubernetesEnvironmentDetectorImpl
+		_createKubernetesEnvironmentDetectorImpl(Clock clock) {
+
+		return new KubernetesEnvironmentDetectorImpl(
+			clock,
+			HashMapBuilder.put(
+				"KUBERNETES_SERVICE_HOST", _kubernetesMockServer.getHostName()
+			).put(
+				"KUBERNETES_SERVICE_PORT",
+				String.valueOf(_kubernetesMockServer.getPort())
+			).build(),
+			_serviceAccountPath);
+	}
+
+	private void _expectList(int code, String json) {
+		_kubernetesMockServer.expect(
+		).get(
+		).withPath(
+			"/apis/licensing.liferay.com/v1alpha1/namespaces/" + _NAMESPACE +
+				"/liferayenvironments"
+		).andReturn(
+			code, json
+		).once();
+	}
+
+	private void _testGetKubernetesEnvironment(
+			String expectedEnvironmentId,
+			KubernetesEnvironmentReason expectedKubernetesEnvironmentReason,
+			int code,
+			KubernetesEnvironmentStatus expectedKubernetesEnvironmentStatus,
+			String json)
+		throws Exception {
+
+		KubernetesEnvironmentDetectorImpl kubernetesEnvironmentDetectorImpl =
+			_createKubernetesEnvironmentDetectorImpl(
+				Clock.fixed(_INSTANT, ZoneOffset.UTC));
+
+		_expectList(code, json);
+
+		_assertKubernetesEnvironment(
+			expectedEnvironmentId, expectedKubernetesEnvironmentReason,
+			expectedKubernetesEnvironmentStatus,
+			kubernetesEnvironmentDetectorImpl.getKubernetesEnvironment());
+	}
+
+	private String _toListJSON(
+		Integer contractVersion, String environmentId,
+		Instant lastHeartbeatInstant) {
+
+		Map<String, Object> status = new HashMap<>();
+
+		if (contractVersion != null) {
+			status.put("contractVersion", contractVersion);
+		}
+
+		if (environmentId != null) {
+			status.put("environmentId", environmentId);
+		}
+
+		if (lastHeartbeatInstant != null) {
+			status.put(
+				"lastHeartbeatTime", String.valueOf(lastHeartbeatInstant));
+		}
+
+		GenericKubernetesResource genericKubernetesResource =
+			new GenericKubernetesResource();
+
+		genericKubernetesResource.setApiVersion(
+			"licensing.liferay.com/v1alpha1");
+		genericKubernetesResource.setKind("LiferayEnvironment");
+
+		if (!status.isEmpty()) {
+			genericKubernetesResource.setAdditionalProperty("status", status);
+		}
+
+		GenericKubernetesResourceList genericKubernetesResourceList =
+			new GenericKubernetesResourceList();
+
+		genericKubernetesResourceList.setItems(
+			Collections.singletonList(genericKubernetesResource));
+
+		return Serialization.asJson(genericKubernetesResourceList);
+	}
+
+	private String _toStatusJSON(int code) {
+		return Serialization.asJson(
+			new StatusBuilder(
+			).withCode(
+				code
+			).withStatus(
+				"Failure"
+			).build());
+	}
+
+	private String _toValidListJSON() {
+		return _toListJSON(1, _ENVIRONMENT_ID, _INSTANT);
+	}
+
+	private static final String _ENVIRONMENT_ID = RandomTestUtil.randomString();
+
+	private static final Instant _INSTANT = Instant.parse(
+		"2026-12-03T12:00:00Z");
+
+	private static final String _NAMESPACE = StringUtil.toLowerCase(
+		RandomTestUtil.randomString());
+
+	private static final String _TOKEN = RandomTestUtil.randomString();
+
+	private KubernetesMockServer _kubernetesMockServer;
+	private Path _serviceAccountPath;
+
+	private static class MutableClock extends Clock {
+
+		public MutableClock(Instant instant) {
+			_instant = instant;
+		}
+
+		public void advance(Duration duration) {
+			_instant = _instant.plus(duration);
+		}
+
+		@Override
+		public ZoneId getZone() {
+			return ZoneOffset.UTC;
+		}
+
+		@Override
+		public Instant instant() {
+			return _instant;
+		}
+
+		@Override
+		public Clock withZone(ZoneId zoneId) {
+			throw new UnsupportedOperationException();
+		}
+
+		private Instant _instant;
+
+	}
+
+}
