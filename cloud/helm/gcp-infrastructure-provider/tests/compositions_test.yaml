@@ -28,3 +28,17 @@ tests:
                     path: spec.compositeTypeRef.kind
                     value: LiferayOverlay
         it: Implements the shared Liferay APIs through the packaged function pipeline
+    -   asserts:
+            -   documentIndex: 0
+                matchRegex:
+                    path: spec.pipeline[1].input.inline.template
+                    pattern: databaseAuditLoggingEnabled := and .*ne .env.databaseEngine .mysql.
+            -   documentIndex: 0
+                matchRegex:
+                    path: spec.pipeline[1].input.inline.template
+                    pattern: if .databaseAuditLoggingEnabled ..\n *-   name. cloudsql.enable_pgaudit
+            -   documentIndex: 0
+                matchRegex:
+                    path: spec.pipeline[1].input.inline.template
+                    pattern: name. pgaudit.log\n *value. ddl,write
+        it: Loads pgAudit only for PostgreSQL and only when audit logging is turned on

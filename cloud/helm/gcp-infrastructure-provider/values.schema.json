@@ -5,6 +5,17 @@
 			"additionalProperties": false,
 			"description": "Database of the deployment.",
 			"properties": {
+				"auditLogging": {
+					"additionalProperties": false,
+					"description": "Audit logging of every database in the deployment.",
+					"properties": {
+						"enabled": {
+							"description": "Whether every database instance logs the statements it runs. It only applies to PostgreSQL, where it loads pgAudit and records data definition and write statements. It ingests log volume, so it is off unless a deployment asks for it.",
+							"type": "boolean"
+						}
+					},
+					"type": "object"
+				},
 				"engine": {
 					"description": "Database engine of every environment in the deployment. It cannot be changed after the deployment is created.",
 					"enum": [

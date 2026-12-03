@@ -29,6 +29,7 @@
 {{- $targetActiveDataPlane := $xr.spec.targetActiveDataPlane -}}
 
 {{- $activeDataPlane := $targetActiveDataPlane -}}
+{{- $databaseAuditLoggingEnabled := and (eq ($env.databaseAuditLogging | default "false" | toString) "true") (ne $env.databaseEngine "mysql") -}}
 {{- $databaseBootstrapIamUser := eq $env.databaseEngine "mysql" | ternary (splitList "@" $databaseBootstrapEmail | first) (trimSuffix ".gserviceaccount.com" $databaseBootstrapEmail) -}}
 {{- $databaseEngineSettings := get (dict
     "mysql" (dict "charset" "utf8mb4" "collation" "utf8mb4_unicode_ci" "defaultVersion" "8.4" "versionPrefix" "MYSQL")

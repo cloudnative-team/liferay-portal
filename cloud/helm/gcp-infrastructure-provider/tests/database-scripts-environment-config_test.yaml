@@ -15,6 +15,8 @@ tests:
             -   matchRegex:
                     path: data.databaseScripts["grant-database.sql"]
                     pattern: PREPARE grant_database
+            -   notExists:
+                    path: data.databaseScripts["enable-audit-logging.sql"]
         it: Ships the MySQL scripts when the engine is mysql
         set:
             database.engine: mysql
@@ -25,4 +27,7 @@ tests:
             -   matchRegex:
                     path: data.databaseScripts["grant-database.sql"]
                     pattern: pg_roles
+            -   matchRegex:
+                    path: data.databaseScripts["enable-audit-logging.sql"]
+                    pattern: CREATE EXTENSION IF NOT EXISTS pgaudit
         it: Ships the PostgreSQL scripts when the engine is postgresql
