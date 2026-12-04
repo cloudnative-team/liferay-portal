@@ -16,8 +16,14 @@ templates:
 tests:
     -   asserts:
             -   equal:
+                    path: data.databaseAuditLogging
+                    value: "false"
+        it: Leaves database audit logging off unless a deployment asks for it
+    -   asserts:
+            -   equal:
                     path: data
                     value:
+                        databaseAuditLogging: "false"
                         databaseEngine: postgresql
                         deploymentName: liferay-test
                         projectId: liferay-test-project
@@ -25,3 +31,10 @@ tests:
                         region: us-central1
                         vpcName: liferay-test-vpc
         it: Renders the deployment context the compositions consume
+    -   asserts:
+            -   equal:
+                    path: data.databaseAuditLogging
+                    value: "true"
+        it: Turns database audit logging on when a deployment asks for it
+        set:
+            database.auditLogging.enabled: true

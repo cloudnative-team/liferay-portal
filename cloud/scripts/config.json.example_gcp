@@ -8,6 +8,11 @@
 	},
 	"platformComponents": {
 		"values": {
+			"database": {
+				"auditLogging": {
+					"enabled": false
+				}
+			},
 			"gitops": {
 				"repository": {
 					"url": "https://github.com/example/liferay-gitops.git"
@@ -23,6 +28,11 @@
 		}
 	},
 	"terraform": {
+		"gke": {
+			"control_plane_logging_config": {
+				"enabled": false
+			}
+		},
 		"platform": {
 			"keda_config": {
 				"enabled": true

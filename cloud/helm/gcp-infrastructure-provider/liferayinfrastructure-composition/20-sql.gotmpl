@@ -179,8 +179,18 @@ spec:
                 transactionLogRetentionDays: 7
             {{- end }}
             databaseFlags:
+                {{- if $databaseAuditLoggingEnabled }}
+                -   name: cloudsql.enable_pgaudit
+                    value: "on"
+                {{- end }}
                 -   name: {{ eq $env.databaseEngine "mysql" | ternary "cloudsql_iam_authentication" "cloudsql.iam_authentication" }}
                     value: "on"
+                {{- if $databaseAuditLoggingEnabled }}
+                -   name: cloudsql.pgaudit_mask_literals
+                    value: "on"
+                -   name: pgaudit.log
+                    value: ddl,write
+                {{- end }}
             diskSize: {{ $database.storageGB }}
             diskType: PD_SSD
             edition: {{ hasPrefix "db-perf-optimized-" $instanceType | ternary "ENTERPRISE_PLUS" "ENTERPRISE" }}
@@ -287,6 +297,22 @@ spec:
     {{- if and (eq $condition.type "Ready") (eq $condition.status "True") }}
         {{- $isDatabaseGranted = true }}
     {{- end }}
+{{- end }}
+{{- if and $isDatabaseGranted $databaseAuditLoggingEnabled }}
+---
+{{ include "database-job" (dict
+    "connectionName" $databaseConnectionName
+    "dataPlane" $dataPlane
+    "env" (list
+        (dict "name" "DATABASE_ENGINE" "value" $env.databaseEngine)
+        (dict "name" "DATABASE_NAME" "value" $databaseName)
+        (dict "name" "DATABASE_USERNAME" "value" $databaseBootstrapIamUser))
+    "image" $env.databaseClientImage
+    "jobName" (printf "%s-db-audit-%s" $xr.metadata.name $dataPlane)
+    "name" "audit"
+    "namespace" $namespace
+    "scriptName" "enable_audit_logging.sh"
+    "serviceAccountName" "database-bootstrap") }}
 {{- end }}
 {{- if $isDatabaseGranted }}
 ---

@@ -1,4 +1,6 @@
 database:
+    auditLogging:
+        enabled: false
     engine: ""
 deploymentContext:
     deploymentName: ""
