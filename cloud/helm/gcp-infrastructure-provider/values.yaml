@@ -1,3 +1,4 @@
+crossplaneNamespace: crossplane-system
 database:
     engine: ""
 deploymentContext:
