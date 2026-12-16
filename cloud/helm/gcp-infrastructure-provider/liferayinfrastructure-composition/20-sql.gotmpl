@@ -186,7 +186,9 @@ spec:
             edition: {{ hasPrefix "db-perf-optimized-" $instanceType | ternary "ENTERPRISE_PLUS" "ENTERPRISE" }}
             finalBackupConfig:
                 enabled: {{ and $retainData (eq $dataPlane $activeDataPlane) }}
+                {{- if and $retainData (eq $dataPlane $activeDataPlane) }}
                 retentionDays: 365
+                {{- end }}
             insightsConfig:
                 queryInsightsEnabled: true
             ipConfiguration:
