@@ -8,6 +8,22 @@
 {{- toJson (merge $configs (get $descriptor "configs" | default dict)) -}}
 {{- end }}
 
+{{- define "liferay-client-extension.dependsOn" -}}
+{{- $dependsOn := .Values.clientExtension.dependsOn | default list -}}
+{{- if not (kindIs "slice" $dependsOn) -}}
+{{- fail "\"clientExtension.dependsOn\" must be a list of client extension names" -}}
+{{- end -}}
+{{- range $dependsOn -}}
+{{- if not (and (kindIs "string" .) (le (len .) 253) (regexMatch "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" .)) -}}
+{{- fail (printf "\"clientExtension.dependsOn\": %v is not a client extension name: use lowercase letters, digits, \"-\" and \".\"" .) -}}
+{{- end -}}
+{{- end -}}
+{{- if ne (len $dependsOn) (len (uniq $dependsOn)) -}}
+{{- fail (printf "\"clientExtension.dependsOn\" lists a client extension more than once: %s" (join ", " $dependsOn)) -}}
+{{- end -}}
+{{- toJson $dependsOn -}}
+{{- end }}
+
 {{- define "liferay-client-extension.descriptor" -}}
 {{- $descriptor := .Values.descriptor -}}
 {{- if not $descriptor -}}

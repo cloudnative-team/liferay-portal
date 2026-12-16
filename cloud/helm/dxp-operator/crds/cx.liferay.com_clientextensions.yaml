@@ -91,6 +91,19 @@ spec:
                                     x-kubernetes-preserve-unknown-fields: true
                                 minProperties: 1
                                 type: object
+                            dependsOn:
+                                description: |-
+                                    DependsOn lists the names of the client extensions, delivered to the same DXP
+                                    namespace, that must be Ready before this client extension's workload starts. The operator
+                                    removes the scheduling gate "cx.liferay.com/dependencies" from the workload's
+                                    pods once they are.
+                                items:
+                                    maxLength: 253
+                                    pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+                                    type: string
+                                maxItems: 64
+                                type: array
+                                x-kubernetes-list-type: set
                             domain:
                                 maxLength: 253
                                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$

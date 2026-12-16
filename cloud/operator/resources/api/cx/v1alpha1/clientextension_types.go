@@ -12,6 +12,7 @@ import (
 
 const (
 	ConditionDelivered         = "Delivered"
+	ConditionDependenciesReady = "DependenciesReady"
 	ConditionMirrored          = "Mirrored"
 	ConditionProvisioned       = "Provisioned"
 	ConditionReady             = "Ready"
@@ -29,6 +30,8 @@ const (
 	PhasePending  = "Pending"
 	PhaseReady    = "Ready"
 )
+
+const SchedulingGateDependencies = "cx.liferay.com/dependencies"
 
 const (
 	WorkloadKindCronJob    WorkloadKind = "CronJob"
@@ -90,6 +93,18 @@ type ClientExtensionSpec struct {
 	// +kubebuilder:validation:MinProperties=1
 	// +kubebuilder:validation:Required
 	Configs map[string]Configuration `json:"configs"`
+
+	// DependsOn lists the names of the client extensions, delivered to the same DXP
+	// namespace, that must be Ready before this client extension's workload starts. The operator
+	// removes the scheduling gate "cx.liferay.com/dependencies" from the workload's
+	// pods once they are.
+	//
+	// +kubebuilder:validation:MaxItems=64
+	// +kubebuilder:validation:items:MaxLength=253
+	// +kubebuilder:validation:items:Pattern=`^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$`
+	// +listType=set
+	// +optional
+	DependsOn []string `json:"dependsOn,omitempty"`
 
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
