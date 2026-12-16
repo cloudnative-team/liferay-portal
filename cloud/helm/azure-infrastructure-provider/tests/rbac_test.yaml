@@ -13,9 +13,9 @@ tests:
                 equal:
                     path: subjects[0].namespace
                     value: custom-system
-        it: Follows the release namespace
-        release:
-            namespace: custom-system
+        it: Follows the Crossplane namespace
+        set:
+            crossplaneNamespace: custom-system
     -   asserts:
             -   hasDocuments:
                     count: 2

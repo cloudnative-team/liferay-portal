@@ -21,6 +21,8 @@ spec:
         -   {{- include "liferay-platform.chartSource" .Values.infrastructureProvider | nindent 12 }}
             helm:
                 parameters:
+                    -   name: crossplaneNamespace
+                        value: {{ .Values.crossplane.namespace | quote }}
                     {{- with .Values.database.engine }}
                     -   name: database.engine
                         value: {{ . | quote }}
