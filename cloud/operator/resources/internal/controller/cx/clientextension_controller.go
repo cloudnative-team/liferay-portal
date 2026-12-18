@@ -70,7 +70,7 @@ const unknownVirtualInstanceGracePeriod = 30 * time.Minute
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
-// +kubebuilder:rbac:groups="",resources=pods,verbs=get;list
+// +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;patch
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;patch;watch
 // +kubebuilder:rbac:groups=batch,resources=cronjobs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=batch,resources=jobs,verbs=get;list;watch
@@ -273,6 +273,24 @@ func (clientExtensionReconciler *ClientExtensionReconciler) Reconcile(
 		return controllerruntime.Result{}, error
 	}
 
+	dependenciesCondition, error := clientExtensionReconciler.dependenciesCondition(
+		&clientExtension, context, dxpNamespace,
+	)
+
+	if error != nil {
+		return controllerruntime.Result{}, error
+	}
+
+	workloadStatus.dependencies = dependenciesCondition
+
+	if (dependenciesCondition == nil) || (dependenciesCondition.Status == metav1.ConditionTrue) {
+		if error := clientExtensionReconciler.releaseGatedPods(&clientExtension, context); error != nil {
+			return controllerruntime.Result{}, error
+		}
+	} else if (result.RequeueAfter == 0) || (dependencyRequeueInterval < result.RequeueAfter) {
+		result.RequeueAfter = dependencyRequeueInterval
+	}
+
 	if error := clientExtensionReconciler.updateStatus(
 		&clientExtension, context,
 		newCondition(metav1.ConditionTrue, message, ReasonDelivered),
@@ -284,6 +302,7 @@ func (clientExtensionReconciler *ClientExtensionReconciler) Reconcile(
 
 	for _, graceRemaining := range []time.Duration{
 		availabilityRequeueInterval(&clientExtension.Status),
+		dependencyNotFoundGraceRemaining(&clientExtension.Status),
 		extInitGraceRemaining(&clientExtension.Status),
 		workloadGraceRemaining(&clientExtension.Status),
 	} {
@@ -323,6 +342,9 @@ func (clientExtensionReconciler *ClientExtensionReconciler) SetupWithManager(
 	).Watches(
 		&corev1.ConfigMap{},
 		handler.EnqueueRequestsFromMapFunc(clientExtensionReconciler.requestsForConfigMap),
+	).Watches(
+		&cxv1alpha1.ClientExtension{},
+		handler.EnqueueRequestsFromMapFunc(clientExtensionReconciler.requestsForDependents),
 	).Watches(
 		&corev1.Namespace{},
 		handler.EnqueueRequestsFromMapFunc(clientExtensionReconciler.requestsForNamespace),
@@ -844,10 +866,12 @@ func (clientExtensionReconciler *ClientExtensionReconciler) updateStatus(
 ) error {
 	status := clientExtension.Status.DeepCopy()
 
+	var dependencies *metav1.Condition
 	var workloadAccepted *metav1.Condition
 	var workloadAvailable *metav1.Condition
 
 	if workloadStatus != nil {
+		dependencies = workloadStatus.dependencies
 		workloadAccepted = &workloadStatus.accepted
 		workloadAvailable = workloadStatus.available
 	}
@@ -858,6 +882,7 @@ func (clientExtensionReconciler *ClientExtensionReconciler) updateStatus(
 
 	conditions = appendOptionalCondition(conditions, mirrored, cxv1alpha1.ConditionMirrored, status)
 	conditions = appendOptionalCondition(conditions, provisioned, cxv1alpha1.ConditionProvisioned, status)
+	conditions = appendOptionalCondition(conditions, dependencies, cxv1alpha1.ConditionDependenciesReady, status)
 	conditions = appendOptionalCondition(conditions, workloadAccepted, cxv1alpha1.ConditionWorkloadAccepted, status)
 	conditions = appendOptionalCondition(conditions, workloadAvailable, cxv1alpha1.ConditionWorkloadAvailable, status)
 
@@ -867,6 +892,14 @@ func (clientExtensionReconciler *ClientExtensionReconciler) updateStatus(
 		(previousWorkloadAccepted != nil) && (previousWorkloadAccepted.Reason != ReasonWorkloadNotFound) {
 
 		meta.RemoveStatusCondition(&status.Conditions, cxv1alpha1.ConditionWorkloadAccepted)
+	}
+
+	if previousDependencies := meta.FindStatusCondition(
+		status.Conditions, cxv1alpha1.ConditionDependenciesReady,
+	); (dependencies != nil) && (dependencies.Reason == ReasonDependencyNotFound) &&
+		(previousDependencies != nil) && (previousDependencies.Reason != ReasonDependencyNotFound) {
+
+		meta.RemoveStatusCondition(&status.Conditions, cxv1alpha1.ConditionDependenciesReady)
 	}
 
 	ready := readyCondition(conditions)
@@ -913,9 +946,11 @@ func (clientExtensionReconciler *ClientExtensionReconciler) updateStatus(
 		status.WorkloadSummary = workloadStatus.summary
 	}
 
-	if ((ready.Reason == ReasonExtInitMissing) && (extInitGraceRemaining(status) > 0)) ||
+	if ((ready.Reason == ReasonDependencyNotFound) && (dependencyNotFoundGraceRemaining(status) > 0)) ||
+		((ready.Reason == ReasonExtInitMissing) && (extInitGraceRemaining(status) > 0)) ||
 		(ready.Reason == ReasonJobRunning) ||
 		((ready.Reason == ReasonUnknownVirtualInstance) && (unknownVirtualInstanceGraceRemaining(status) > 0)) ||
+		(ready.Reason == ReasonWaitingForDependency) ||
 		((ready.Reason == ReasonWorkloadNotFound) && (workloadGraceRemaining(status) > 0)) ||
 		(ready.Reason == ReasonWorkloadProgressing) {
 

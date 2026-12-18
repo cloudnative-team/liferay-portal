@@ -399,9 +399,10 @@ func (clientExtensionReconciler *ClientExtensionReconciler) workloadStatus(
 }
 
 type workloadStatus struct {
-	accepted  metav1.Condition
-	available *metav1.Condition
-	image     string
-	issues    []string
-	summary   string
+	accepted     metav1.Condition
+	available    *metav1.Condition
+	dependencies *metav1.Condition
+	image        string
+	issues       []string
+	summary      string
 }

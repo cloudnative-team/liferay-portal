@@ -16,12 +16,26 @@ templates:
     -   templates/deployment.yaml
 tests:
     -   asserts:
+            -   notExists:
+                    path: spec.template.spec.schedulingGates
+        it: Does not gate the pods without dependencies
+    -   asserts:
             -   failedTemplate:
                     errorMessage: image.tag is required
         it: Fails without an image tag
         set:
             image:
                 tag: ""
+    -   asserts:
+            -   equal:
+                    path: spec.template.spec.schedulingGates
+                    value:
+                        -   name: cx.liferay.com/dependencies
+        it: Gates the pods when the client extension depends on others
+        set:
+            clientExtension:
+                dependsOn:
+                    -   baker
     -   asserts:
             -   contains:
                     content:

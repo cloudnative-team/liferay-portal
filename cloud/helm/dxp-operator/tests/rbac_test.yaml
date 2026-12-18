@@ -21,8 +21,9 @@ tests:
                     path: rules[?(@.resources[0]=="deployments")].verbs
             -   exists:
                     path: rules[?(@.resources[0]=="jobs")]
-            -   exists:
-                    path: rules[?(@.resources[0]=="pods")]
+            -   contains:
+                    content: patch
+                    path: rules[?(@.resources[0]=="pods")].verbs
         documentSelector:
             path: kind
             value: ClusterRole

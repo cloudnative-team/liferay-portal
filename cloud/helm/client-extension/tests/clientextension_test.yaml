@@ -13,6 +13,30 @@ templates:
 tests:
     -   asserts:
             -   failedTemplate:
+                    errorMessage: "\"clientExtension.dependsOn\" lists a client extension more than once: baker, baker"
+        it: Fails for a dependency listed twice
+        set:
+            clientExtension:
+                dependsOn:
+                    -   baker
+                    -   baker
+    -   asserts:
+            -   failedTemplate:
+                    errorMessage: "\"clientExtension.dependsOn\": Liferay_One_Batch is not a client extension name: use lowercase letters, digits, \"-\" and \".\""
+        it: Fails for a dependency that is not a client extension name
+        set:
+            clientExtension:
+                dependsOn:
+                    -   Liferay_One_Batch
+    -   asserts:
+            -   failedTemplate:
+                    errorMessage: "\"clientExtension.dependsOn\" must be a list of client extension names"
+        it: Fails for dependsOn that is not a list
+        set:
+            clientExtension:
+                dependsOn: baker
+    -   asserts:
+            -   failedTemplate:
                     errorMessage: clientExtension.serviceId is required
         it: Fails without a serviceId
         set:
@@ -27,8 +51,24 @@ tests:
                 configs: null
     -   asserts:
             -   notExists:
+                    path: spec.dependsOn
+        it: Omits dependsOn when none is set
+    -   asserts:
+            -   notExists:
                     path: spec.version
         it: Omits the version when none is set
+    -   asserts:
+            -   equal:
+                    path: spec.dependsOn
+                    value:
+                        -   baker
+                        -   charlie
+        it: Passes dependsOn to the ClientExtension
+        set:
+            clientExtension:
+                dependsOn:
+                    -   baker
+                    -   charlie
     -   asserts:
             -   equal:
                     path: spec.workloadRef
