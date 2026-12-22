@@ -32,6 +32,16 @@ tests:
                 template: templates/applicationset-client-extension.yaml
         it: Derives the application names and namespaces from the layout expressions
     -   asserts:
+            -   equal:
+                    path: spec.template.metadata.name
+                    value: my-project-{{ index .path.segments 4 }}-{{ .name }}
+                template: templates/applicationset-client-extension.yaml
+        it: Derives the application names from a fixed project ID
+        set:
+            gitops:
+                layout:
+                    projectId: my-project
+    -   asserts:
             -   failedTemplate:
                     errorMessage: The value "gitops.layout.base" may only use {{path[n]}} placeholders for the client extension ApplicationSet
                 template: templates/applicationset-client-extension.yaml
@@ -82,6 +92,16 @@ tests:
         set:
             liferay:
                 enabled: false
+    -   asserts:
+            -   equal:
+                    path: spec.generators[0].matrix.generators[0].matrix.generators[1].git.files[0].path
+                    value: liferay/projects/{{ index .path.segments 2 }}/base/base.yaml
+                template: templates/applicationset-client-extension.yaml
+        it: Pairs each environment with its project's base values under the configured file name
+        set:
+            gitops:
+                layout:
+                    baseLiferayValuesFilename: base.yaml
     -   asserts:
             -   equal:
                     path: spec.generators[0].matrix.generators[0].matrix.generators

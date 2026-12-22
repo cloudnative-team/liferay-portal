@@ -303,6 +303,7 @@ gitops:
         usernameProperty: git_machine_user_id
     layout:
         base: liferay/projects/{{path[2]}}/base
+        baseLiferayValuesFilename: liferay.yaml
         environmentId: "{{path[4]}}"
         environments: liferay/projects/*/environments/*
         infrastructureProviderValuesFilename: infrastructure-provider.yaml

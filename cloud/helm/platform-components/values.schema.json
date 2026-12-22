@@ -916,6 +916,10 @@
 							"description": "Base directory of a project. May only use {{path[n]}} placeholders.",
 							"type": "string"
 						},
+						"baseLiferayValuesFilename": {
+							"description": "File name of the Liferay values in the base directory.",
+							"type": "string"
+						},
 						"environmentId": {
 							"description": "Environment ID, as a {{path[n]}} placeholder.",
 							"pattern": "^\\{\\{path\\[[0-9]+\\]\\}\\}$",
@@ -942,8 +946,8 @@
 							"type": "string"
 						},
 						"projectId": {
-							"description": "Project ID, as a {{path[n]}} placeholder.",
-							"pattern": "^\\{\\{path\\[[0-9]+\\]\\}\\}$",
+							"description": "Project ID, as a {{path[n]}} placeholder or a fixed name.",
+							"pattern": "^(\\{\\{path\\[[0-9]+\\]\\}\\}|[a-z0-9]([-a-z0-9]*[a-z0-9])?)$",
 							"type": "string"
 						},
 						"projectValuesFilename": {
