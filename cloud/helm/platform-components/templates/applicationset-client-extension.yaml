@@ -2,14 +2,15 @@
 {{- if and .Values.liferay.enabled $dxpOperator.enabled (dig "clientExtensions" "enabled" false ($dxpOperator.values | default dict)) -}}
 {{- $gitops := .Values.gitops -}}
 {{- $layout := $gitops.layout -}}
-{{- $basePath := regexReplaceAll "\\{\\{path\\[(\\d+)\\]\\}\\}" $layout.base "{{ index .path.segments $1 }}" -}}
+{{- $pathPattern := "\\{\\{path\\[(\\d+)\\]\\}\\}" -}}
+{{- $pathSegment := "{{ index .path.segments $1 }}" -}}
+{{- $basePath := regexReplaceAll $pathPattern $layout.base $pathSegment -}}
 {{- if contains "{{path" $basePath -}}
 {{- fail "The value \"gitops.layout.base\" may only use {{path[n]}} placeholders for the client extension ApplicationSet" -}}
 {{- end -}}
-{{- $segmentPattern := "^\\{\\{path\\[(\\d+)\\]\\}\\}$" -}}
-{{- $environmentId := regexReplaceAll $segmentPattern $layout.environmentId "index .path.segments $1" -}}
-{{- $projectId := regexReplaceAll $segmentPattern $layout.projectId "index .path.segments $1" -}}
-{{- $dxpNamespace := printf "liferay-{{ %s }}-{{ %s }}" $projectId $environmentId -}}
+{{- $environmentId := regexReplaceAll $pathPattern $layout.environmentId $pathSegment -}}
+{{- $projectId := regexReplaceAll $pathPattern $layout.projectId $pathSegment -}}
+{{- $dxpNamespace := printf "liferay-%s-%s" $projectId $environmentId -}}
 {{- $separateNamespaceCondition := `eq (toString (get . "separateNamespace")) "true"` -}}
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -50,7 +51,7 @@ spec:
             labels:
                 {{- include "liferay-platform.labels" . | nindent 16 }}
                 app.kubernetes.io/name: client-extension
-            name: {{ printf "{{ %s }}-{{ %s }}-{{ .name }}" $projectId $environmentId | quote }}
+            name: {{ printf "%s-%s-{{ .name }}" $projectId $environmentId | quote }}
         spec:
             destination:
                 namespace: {{ printf "{{ if %s }}%s{{ else }}%s{{ end }}" $separateNamespaceCondition (include "liferay-platform.clientExtensionNamespace" $dxpNamespace) $dxpNamespace | quote }}
@@ -74,7 +75,7 @@ spec:
                             value: {{ `{{ .name }}` | quote }}
                         -   forceString: true
                             name: network.gatewayName
-                            value: {{ printf "{{ %s }}-{{ %s }}-gateway" $projectId $environmentId | quote }}
+                            value: {{ printf "%s-%s-gateway" $projectId $environmentId | quote }}
                         -   forceString: true
                             name: network.gatewayNamespace
                             value: {{ $dxpNamespace | quote }}

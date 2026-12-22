@@ -32,6 +32,16 @@ tests:
                 template: templates/applicationset-client-extension.yaml
         it: Derives the application names and namespaces from the layout expressions
     -   asserts:
+            -   equal:
+                    path: spec.template.metadata.name
+                    value: my-project-{{ index .path.segments 4 }}-{{ .name }}
+                template: templates/applicationset-client-extension.yaml
+        it: Derives the application names from a fixed project ID
+        set:
+            gitops:
+                layout:
+                    projectId: my-project
+    -   asserts:
             -   failedTemplate:
                     errorMessage: The value "gitops.layout.base" may only use {{path[n]}} placeholders for the client extension ApplicationSet
                 template: templates/applicationset-client-extension.yaml

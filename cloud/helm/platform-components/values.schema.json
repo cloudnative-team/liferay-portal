@@ -946,8 +946,8 @@
 							"type": "string"
 						},
 						"projectId": {
-							"description": "Project ID, as a {{path[n]}} placeholder.",
-							"pattern": "^\\{\\{path\\[[0-9]+\\]\\}\\}$",
+							"description": "Project ID, as a {{path[n]}} placeholder or a fixed name.",
+							"pattern": "^(\\{\\{path\\[[0-9]+\\]\\}\\}|[a-z0-9]([-a-z0-9]*[a-z0-9])?)$",
 							"type": "string"
 						},
 						"projectValuesFilename": {
