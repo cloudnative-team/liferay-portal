@@ -36,7 +36,7 @@ spec:
                                         revision: {{ $gitops.repository.revision }}
                                 -   git:
                                         files:
-                                            -   path: {{ printf "%s/%s" $basePath $layout.liferayValuesFilename | quote }}
+                                            -   path: {{ printf "%s/%s" $basePath $layout.baseLiferayValuesFilename | quote }}
                                         pathParamPrefix: base
                                         repoURL: {{ $gitops.repository.url }}
                                         revision: {{ $gitops.repository.revision }}

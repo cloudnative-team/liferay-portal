@@ -428,6 +428,24 @@ tests:
                 template: templates/appproject-operator.yaml
         it: Permits KEDA's extra destination namespace
     -   asserts:
+            -   equal:
+                    path: spec.template.spec.sources[0].helm.valueFiles
+                    value:
+                        -   $values/liferay/projects/{{path[2]}}/base/base.yaml
+                        -   $values/{{path}}/liferay.yaml
+                template: templates/applicationset-liferay.yaml
+        it: Reads the base Liferay values from the configured file name
+        set:
+            gitops:
+                layout:
+                    baseLiferayValuesFilename: base.yaml
+                repository:
+                    url: https://github.com/example/liferay-gitops.git
+            infrastructure:
+                repoURL: oci://example-registry/liferay-azure-infrastructure
+            liferay:
+                repoURL: oci://example-registry/liferay-azure
+    -   asserts:
             -   contains:
                     content: https://charts.example.com
                     path: spec.sourceRepos

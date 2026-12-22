@@ -84,6 +84,16 @@ tests:
                 enabled: false
     -   asserts:
             -   equal:
+                    path: spec.generators[0].matrix.generators[0].matrix.generators[1].git.files[0].path
+                    value: liferay/projects/{{ index .path.segments 2 }}/base/base.yaml
+                template: templates/applicationset-client-extension.yaml
+        it: Pairs each environment with its project's base values under the configured file name
+        set:
+            gitops:
+                layout:
+                    baseLiferayValuesFilename: base.yaml
+    -   asserts:
+            -   equal:
                     path: spec.generators[0].matrix.generators[0].matrix.generators
                     value:
                         -   git:
