@@ -106,4 +106,4 @@ roleRef:
 subjects:
     -   kind: ServiceAccount
         name: provider-kubernetes
-        namespace: {{ .Release.Namespace }}
+        namespace: {{ .Values.crossplaneNamespace }}

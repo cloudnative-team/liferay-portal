@@ -89,6 +89,12 @@ tests:
     -   asserts:
             -   contains:
                     content:
+                        name: crossplaneNamespace
+                        value: custom-system
+                    path: spec.sources[0].helm.parameters
+                template: templates/application-infrastructure-provider.yaml
+            -   contains:
+                    content:
                         name: deploymentContext.deploymentName
                         value: liferay-test
                     path: spec.sources[0].helm.parameters
@@ -101,6 +107,8 @@ tests:
                 template: templates/application-infrastructure-provider.yaml
         it: Computes parameters for the infrastructure provider application
         set:
+            crossplane:
+                namespace: custom-system
             deploymentContext:
                 deploymentName: liferay-test
             infrastructureProvider:
