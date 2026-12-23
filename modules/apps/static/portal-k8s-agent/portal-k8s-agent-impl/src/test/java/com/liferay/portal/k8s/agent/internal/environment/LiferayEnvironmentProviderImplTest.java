@@ -126,15 +126,20 @@ public class LiferayEnvironmentProviderImplTest {
 	@Test
 	public void testGetLiferayEnvironment() throws Exception {
 		Instant activatedInstant = _INSTANT.minus(Duration.ofDays(1));
+		int contractVersion = RandomTestUtil.randomInt();
 		int effectiveReplicas = RandomTestUtil.randomInt();
 		String environmentId = RandomTestUtil.randomString();
 		String environmentName = RandomTestUtil.randomString();
+		String lastActivationWorkflowName = RandomTestUtil.randomString();
 		Instant lastTransitionInstant1 = _INSTANT.minus(Duration.ofHours(1));
 		Instant lastTransitionInstant2 = _INSTANT.minus(Duration.ofHours(2));
 		Instant lastVerifiedInstant = _INSTANT.minus(Duration.ofMinutes(5));
 		int maxClusterNodes = RandomTestUtil.randomInt();
 		String message = RandomTestUtil.randomString();
 		String name = RandomTestUtil.randomString();
+		String offlineRequest = RandomTestUtil.randomString();
+		Instant offlineRequestExpiresInstant = _INSTANT.plus(
+			Duration.ofDays(7));
 		String reason1 = RandomTestUtil.randomString();
 		String reason2 = RandomTestUtil.randomString();
 		String type1 = RandomTestUtil.randomString();
@@ -154,10 +159,12 @@ public class LiferayEnvironmentProviderImplTest {
 						_toConditionMap(
 							lastTransitionInstant2, null, reason2, "True",
 							type2)),
-					effectiveReplicas, environmentId,
+					contractVersion, effectiveReplicas, environmentId,
+					lastActivationWorkflowName,
 					_toLicenseMap(
 						lastVerifiedInstant, maxClusterNodes,
-						validUntilInstant))));
+						validUntilInstant),
+					offlineRequest, offlineRequestExpiresInstant)));
 
 		LiferayEnvironmentProviderImpl liferayEnvironmentProviderImpl =
 			_createLiferayEnvironmentProviderImpl(
@@ -169,12 +176,18 @@ public class LiferayEnvironmentProviderImplTest {
 		Assert.assertEquals(
 			Date.from(activatedInstant), liferayEnvironment.getActivatedDate());
 		Assert.assertEquals(
+			Integer.valueOf(contractVersion),
+			liferayEnvironment.getContractVersion());
+		Assert.assertEquals(
 			Integer.valueOf(effectiveReplicas),
 			liferayEnvironment.getEffectiveReplicas());
 		Assert.assertEquals(
 			environmentId, liferayEnvironment.getEnvironmentId());
 		Assert.assertEquals(
 			environmentName, liferayEnvironment.getEnvironmentName());
+		Assert.assertEquals(
+			lastActivationWorkflowName,
+			liferayEnvironment.getLastActivationWorkflowName());
 		Assert.assertEquals(
 			Date.from(lastVerifiedInstant),
 			liferayEnvironment.getLastVerifiedDate());
@@ -183,6 +196,11 @@ public class LiferayEnvironmentProviderImplTest {
 			liferayEnvironment.getMaxClusterNodes());
 		Assert.assertEquals(name, liferayEnvironment.getName());
 		Assert.assertEquals(_NAMESPACE, liferayEnvironment.getNamespace());
+		Assert.assertEquals(
+			offlineRequest, liferayEnvironment.getOfflineRequest());
+		Assert.assertEquals(
+			Date.from(offlineRequestExpiresInstant),
+			liferayEnvironment.getOfflineRequestExpiresDate());
 		Assert.assertEquals("Ready", liferayEnvironment.getPhase());
 		Assert.assertEquals(
 			Date.from(validUntilInstant),
@@ -394,9 +412,11 @@ public class LiferayEnvironmentProviderImplTest {
 			liferayEnvironmentProviderImpl.getLiferayEnvironment();
 
 		Assert.assertNull(liferayEnvironment.getActivatedDate());
+		Assert.assertNull(liferayEnvironment.getContractVersion());
 		Assert.assertNull(liferayEnvironment.getEffectiveReplicas());
 		Assert.assertNull(liferayEnvironment.getEnvironmentId());
 		Assert.assertNull(liferayEnvironment.getEnvironmentName());
+		Assert.assertNull(liferayEnvironment.getLastActivationWorkflowName());
 		Assert.assertNull(liferayEnvironment.getLastVerifiedDate());
 
 		List<LiferayEnvironmentCondition> liferayEnvironmentConditions =
@@ -407,6 +427,8 @@ public class LiferayEnvironmentProviderImplTest {
 		Assert.assertNull(liferayEnvironment.getMaxClusterNodes());
 		Assert.assertEquals(name, liferayEnvironment.getName());
 		Assert.assertEquals(_NAMESPACE, liferayEnvironment.getNamespace());
+		Assert.assertNull(liferayEnvironment.getOfflineRequest());
+		Assert.assertNull(liferayEnvironment.getOfflineRequestExpiresDate());
 		Assert.assertNull(liferayEnvironment.getPhase());
 		Assert.assertNull(liferayEnvironment.getValidUntilDate());
 		Assert.assertFalse(liferayEnvironment.isOffline());
@@ -569,19 +591,29 @@ public class LiferayEnvironmentProviderImplTest {
 
 	private Map<String, Object> _toStatusMap(
 		Instant activatedInstant, List<Map<String, Object>> conditions,
-		int effectiveReplicas, String environmentId,
-		Map<String, Object> license) {
+		int contractVersion, int effectiveReplicas, String environmentId,
+		String lastActivationWorkflowName, Map<String, Object> license,
+		String offlineRequest, Instant offlineRequestExpiresInstant) {
 
 		return HashMapBuilder.<String, Object>put(
 			"activatedAt", String.valueOf(activatedInstant)
 		).put(
 			"conditions", conditions
 		).put(
+			"contractVersion", contractVersion
+		).put(
 			"effectiveReplicas", effectiveReplicas
 		).put(
 			"environmentId", environmentId
 		).put(
+			"lastActivationWorkflowName", lastActivationWorkflowName
+		).put(
 			"license", license
+		).put(
+			"offlineRequest", offlineRequest
+		).put(
+			"offlineRequestExpiresAt",
+			String.valueOf(offlineRequestExpiresInstant)
 		).put(
 			"phase", "Ready"
 		).build();
