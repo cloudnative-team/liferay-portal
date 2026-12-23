@@ -1,4 +1,5 @@
 {{- $configs := include "liferay-client-extension.configs" . | fromJson }}
+{{- $dependsOn := include "liferay-client-extension.dependsOn" . | fromJsonArray }}
 {{- if not $configs }}
 {{- fail "clientExtension.configs is required" }}
 {{- end }}
@@ -13,6 +14,10 @@ metadata:
 spec:
     configs:
         {{- toYaml $configs | nindent 8 }}
+    {{- with $dependsOn }}
+    dependsOn:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
     {{- with .Values.clientExtension.domain }}
     domain: {{ . | quote }}
     {{- end }}

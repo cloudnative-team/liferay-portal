@@ -79,6 +79,10 @@ nodeSelector:
 {{- if ne $kind "Deployment" }}
 restartPolicy: Never
 {{- end }}
+{{- if include "liferay-client-extension.dependsOn" . | fromJsonArray }}
+schedulingGates:
+    -   name: cx.liferay.com/dependencies
+{{- end }}
 {{- with .Values.workload.podSecurityContext }}
 securityContext:
     {{- toYaml . | nindent 4 }}

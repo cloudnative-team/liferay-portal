@@ -1,5 +1,6 @@
 clientExtension:
     configs: {}
+    dependsOn: []
     domain: ""
     dxpNamespace: ""
     serviceId: ""
