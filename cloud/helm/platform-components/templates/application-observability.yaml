@@ -26,6 +26,7 @@ spec:
     sources:
         -   {{- include "liferay-platform.chartSource" .Values.observability | nindent 12 }}
             helm:
+                ignoreMissingValueFiles: true
                 parameters:
                     {{- with include "liferay-platform.gatewayExternalURL" .Values.argocd.gateway }}
                     -   name: centralHub.argocdURL

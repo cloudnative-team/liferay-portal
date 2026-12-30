@@ -20,6 +20,7 @@ spec:
     sources:
         -   {{- include "liferay-platform.chartSource" .Values.infrastructureProvider | nindent 12 }}
             helm:
+                ignoreMissingValueFiles: true
                 parameters:
                     {{- with .Values.database.engine }}
                     -   name: database.engine

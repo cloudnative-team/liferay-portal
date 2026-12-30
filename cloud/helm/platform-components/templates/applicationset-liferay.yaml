@@ -90,7 +90,7 @@ spec:
                             {{- toYaml . | nindent 28 }}
                             {{- end }}
                         valueFiles:
-                            -   $values/{{ $layout.base }}/{{ $layout.liferayValuesFilename }}
+                            -   $values/{{ $layout.base }}/{{ $layout.baseLiferayValuesFilename }}
                             -   $values/{{ `{{path}}` }}/{{ $layout.liferayValuesFilename }}
                 -   ref: values
                     repoURL: {{ $gitops.repository.url }}
